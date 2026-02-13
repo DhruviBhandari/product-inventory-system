@@ -6,7 +6,8 @@ import ProductForm from './ProductForm';
 
 const ProductDataTable = () => {
     const [products, setProducts] = useState([]);
-    const [allProducts, setAllProducts] = useState([]); // Store unfiltered products
+    const [allProducts, setAllProducts] = useState([]); 
+    const [filteredProducts, setFilteredProducts] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const [searchTerm, setSearchTerm] = useState('');
@@ -15,24 +16,16 @@ const ProductDataTable = () => {
     const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
     const [deleteLoading, setDeleteLoading] = useState(null);
     const [showAddModal, setShowAddModal] = useState(false);
-    const [pagination, setPagination] = useState({
-        currentPage: 1,
-        totalPages: 1,
-        totalItems: 0,
-        itemsPerPage: 10,
-        hasNextPage: false,
-        hasPrevPage: false
-    });
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 5;
 
-    const fetchProducts = async (page = 1, search = '') => {
+    const fetchProducts = async () => {
         setLoading(true);
         setError(null);
         try {
-            const response = await productAPI.getProducts(page, 10, search);
+            const response = await productAPI.getProducts(1, 1000, '');
             if (response.success) {
                 setAllProducts(response.data);
-                setProducts(response.data);
-                setPagination(response.pagination);
                 
                 const categories = new Set();
                 response.data.forEach(product => {
@@ -64,6 +57,10 @@ const ProductDataTable = () => {
         applyFilters();
     }, [searchTerm, selectedCategories, allProducts]);
 
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, selectedCategories]);
+
     const applyFilters = () => {
         let filtered = [...allProducts];
 
@@ -84,14 +81,7 @@ const ProductDataTable = () => {
             });
         }
 
-        setProducts(filtered);
-        
-        setPagination(prev => ({
-            ...prev,
-            totalItems: filtered.length,
-            totalPages: Math.ceil(filtered.length / prev.itemsPerPage),
-            currentPage: 1
-        }));
+        setFilteredProducts(filtered);
     };
 
     const handleSearch = (e) => {
@@ -114,7 +104,9 @@ const ProductDataTable = () => {
 
     const handleProductAdded = () => {
         setShowAddModal(false);
-        fetchProducts(1, searchTerm);
+        setSearchTerm('');
+        setSelectedCategories([]);
+        fetchProducts();
     };
 
     const handleDelete = async (productId, productName) => {
@@ -147,7 +139,7 @@ const ProductDataTable = () => {
                     timerProgressBar: true
                 });
 
-                fetchProducts(pagination.currentPage, searchTerm);
+                fetchProducts();
             }
         } catch (err) {
             Swal.fire({
@@ -162,16 +154,24 @@ const ProductDataTable = () => {
     };
 
     const handlePageChange = (newPage) => {
-        if (newPage >= 1 && newPage <= pagination.totalPages) {
-            setPagination(prev => ({ ...prev, currentPage: newPage }));
+        const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+        if (newPage >= 1 && newPage <= totalPages) {
+            setCurrentPage(newPage);
         }
     };
+
+    const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    const currentProducts = filteredProducts.slice(startIndex, endIndex);
+    const hasNextPage = currentPage < totalPages;
+    const hasPrevPage = currentPage > 1;
 
     const renderPagination = () => {
         const pages = [];
         const maxVisible = 5;
-        let startPage = Math.max(1, pagination.currentPage - Math.floor(maxVisible / 2));
-        let endPage = Math.min(pagination.totalPages, startPage + maxVisible - 1);
+        let startPage = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+        let endPage = Math.min(totalPages, startPage + maxVisible - 1);
 
         if (endPage - startPage < maxVisible - 1) {
             startPage = Math.max(1, endPage - maxVisible + 1);
@@ -182,7 +182,7 @@ const ProductDataTable = () => {
                 <button
                     key={i}
                     onClick={() => handlePageChange(i)}
-                    className={`page-btn ${pagination.currentPage === i ? 'active' : ''}`}
+                    className={`page-btn ${currentPage === i ? 'active' : ''}`}
                     disabled={loading}
                 >
                     {i}
@@ -191,12 +191,6 @@ const ProductDataTable = () => {
         }
 
         return pages;
-    };
-
-    const getPaginatedProducts = () => {
-        const startIndex = (pagination.currentPage - 1) * pagination.itemsPerPage;
-        const endIndex = startIndex + pagination.itemsPerPage;
-        return products.slice(startIndex, endIndex);
     };
 
     const renderCategories = (categoryNames) => {
@@ -341,7 +335,7 @@ const ProductDataTable = () => {
                                     Loading...
                                 </td>
                             </tr>
-                        ) : getPaginatedProducts().length === 0 ? (
+                        ) : currentProducts.length === 0 ? (
                             <tr>
                                 <td colSpan="4" className="no-data-cell">
                                     {searchTerm || selectedCategories.length > 0 
@@ -350,7 +344,7 @@ const ProductDataTable = () => {
                                 </td>
                             </tr>
                         ) : (
-                            getPaginatedProducts().map((product) => (
+                            currentProducts.map((product) => (
                                 <tr key={product.id}>
                                     <td className="product-name-cell">
                                         <strong>{product.name}</strong>
@@ -385,15 +379,18 @@ const ProductDataTable = () => {
                 </table>
             </div>
 
-            {pagination.totalPages > 1 && (
+            {totalPages > 1 && (
                 <div className="pagination-container">
                     <div className="pagination-info">
-                        Showing {getPaginatedProducts().length} of {products.length} products
+                        Showing {startIndex + 1}-{Math.min(endIndex, filteredProducts.length)} of {filteredProducts.length} products
+                        {(searchTerm || selectedCategories.length > 0) && (
+                            <span className="filtered-info"> (filtered from {allProducts.length} total)</span>
+                        )}
                     </div>
                     <div className="pagination-controls">
                         <button
-                            onClick={() => handlePageChange(pagination.currentPage - 1)}
-                            disabled={pagination.currentPage === 1 || loading}
+                            onClick={() => handlePageChange(currentPage - 1)}
+                            disabled={!hasPrevPage || loading}
                             className="page-btn nav-btn"
                         >
                             Previous
@@ -402,8 +399,8 @@ const ProductDataTable = () => {
                         {renderPagination()}
                         
                         <button
-                            onClick={() => handlePageChange(pagination.currentPage + 1)}
-                            disabled={pagination.currentPage === pagination.totalPages || loading}
+                            onClick={() => handlePageChange(currentPage + 1)}
+                            disabled={!hasNextPage || loading}
                             className="page-btn nav-btn"
                         >
                             Next

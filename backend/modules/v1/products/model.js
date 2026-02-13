@@ -39,11 +39,6 @@ const ProductModel = {
         }
     },
 
-    /**
-     * Check if a product with the given name already exists
-     * @param {string} name - Product name to check
-     * @returns {Promise<boolean>} True if product exists, false otherwise
-     */
     productNameExists: async (name) => {
         try {
             const result = await pool.query(
@@ -70,7 +65,6 @@ const ProductModel = {
                 is_active: request.is_active
             }
 
-            // Validate product name
             if (!productObj.name || !productObj.name.trim()) {
                 return {
                     success: false,
@@ -78,7 +72,6 @@ const ProductModel = {
                 };
             }
 
-            // Check for duplicate product name
             const nameExists = await ProductModel.productNameExists(productObj.name);
             if (nameExists) {
                 return {
@@ -87,7 +80,6 @@ const ProductModel = {
                 };
             }
 
-            // Validate categories if provided
             if (productObj.category_id && productObj.category_id.length > 0) {
                 const categoryExists = await ProductModel.categoryExists(productObj.category_id);
                 if (!categoryExists) {
@@ -130,7 +122,7 @@ const ProductModel = {
     getAllProducts: async (request = {}) => {
         try {
             const page = parseInt(request.page) || 1;
-            const limit = parseInt(request.limit) || 10;
+            const limit = parseInt(request.limit) || 5;
             const searchTerm = request.searchTerm || request.search || '';
 
             const offset = (page - 1) * limit;

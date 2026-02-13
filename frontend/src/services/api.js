@@ -10,7 +10,7 @@ const api = axios.create({
 });
 
 export const productAPI = {
-    getProducts: async (page = 1, limit = 10, searchTerm = '') => {
+    getProducts: async (page = 1, limit = 5, searchTerm = '') => {
         try {
             const response = await api.get('/products', {
                 params: { page, limit, searchTerm }
