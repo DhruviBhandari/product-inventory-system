@@ -34,7 +34,6 @@ const ProductDataTable = () => {
                 setProducts(response.data);
                 setPagination(response.pagination);
                 
-                // Extract unique categories from all products
                 const categories = new Set();
                 response.data.forEach(product => {
                     if (product.category_names && Array.isArray(product.category_names)) {
@@ -61,7 +60,6 @@ const ProductDataTable = () => {
         fetchProducts();
     }, []);
 
-    // Apply filters whenever search term or selected categories change
     useEffect(() => {
         applyFilters();
     }, [searchTerm, selectedCategories, allProducts]);
@@ -69,17 +67,14 @@ const ProductDataTable = () => {
     const applyFilters = () => {
         let filtered = [...allProducts];
 
-        // Filter by search term (product name)
         if (searchTerm.trim()) {
             filtered = filtered.filter(product =>
                 product.name.toLowerCase().includes(searchTerm.toLowerCase())
             );
         }
 
-        // Filter by selected categories
         if (selectedCategories.length > 0) {
             filtered = filtered.filter(product => {
-                // Check if product has any of the selected categories
                 if (!product.category_names || product.category_names.length === 0) {
                     return false;
                 }
@@ -91,7 +86,6 @@ const ProductDataTable = () => {
 
         setProducts(filtered);
         
-        // Update pagination for filtered results
         setPagination(prev => ({
             ...prev,
             totalItems: filtered.length,
@@ -230,7 +224,6 @@ const ProductDataTable = () => {
         });
     };
 
-    // Close dropdown when clicking outside
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (!event.target.closest('.category-filter-container')) {
@@ -255,7 +248,6 @@ const ProductDataTable = () => {
                         className="search-input"
                     />
                     
-                    {/* Category Filter Dropdown */}
                     <div className="category-filter-container">
                         <button 
                             className="category-filter-btn"
@@ -311,7 +303,6 @@ const ProductDataTable = () => {
                 </div>
             </div>
 
-            {/* Active Filters Display */}
             {(searchTerm || selectedCategories.length > 0) && (
                 <div className="active-filters">
                     <span className="filter-label">Active Filters:</span>
@@ -421,7 +412,6 @@ const ProductDataTable = () => {
                 </div>
             )}
 
-            {/* Add Product Modal */}
             {showAddModal && (
                 <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
                     <div className="modal-content" onClick={(e) => e.stopPropagation()}>

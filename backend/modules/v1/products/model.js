@@ -39,6 +39,27 @@ const ProductModel = {
         }
     },
 
+    /**
+     * Check if a product with the given name already exists
+     * @param {string} name - Product name to check
+     * @returns {Promise<boolean>} True if product exists, false otherwise
+     */
+    productNameExists: async (name) => {
+        try {
+            const result = await pool.query(
+                `SELECT id FROM products 
+                 WHERE LOWER(TRIM(name)) = LOWER(TRIM($1)) 
+                 AND is_deleted = false`,
+                [name]
+            );
+
+            return result.rows.length > 0;
+        } catch (error) {
+            console.error('Error in productNameExists:', error);
+            return false;
+        }
+    },
+
     addProduct: async (request) => {
         try {
             const productObj = {
@@ -49,10 +70,24 @@ const ProductModel = {
                 is_active: request.is_active
             }
 
-            if (!productObj.name) {
-                throw new Error('Product name is required');
+            // Validate product name
+            if (!productObj.name || !productObj.name.trim()) {
+                return {
+                    success: false,
+                    message: 'Product name is required'
+                };
             }
 
+            // Check for duplicate product name
+            const nameExists = await ProductModel.productNameExists(productObj.name);
+            if (nameExists) {
+                return {
+                    success: false,
+                    message: 'A product with this name already exists'
+                };
+            }
+
+            // Validate categories if provided
             if (productObj.category_id && productObj.category_id.length > 0) {
                 const categoryExists = await ProductModel.categoryExists(productObj.category_id);
                 if (!categoryExists) {
@@ -65,11 +100,11 @@ const ProductModel = {
 
             const result = await pool.query(
                 `INSERT INTO products (name, description, quantity, category_id, is_active) 
-             VALUES ($1, $2, $3, $4, $5) 
-             RETURNING *`,
+                 VALUES ($1, $2, $3, $4, $5) 
+                 RETURNING *`,
                 [
-                    productObj.name,
-                    productObj.description || null,
+                    productObj.name.trim(),
+                    productObj.description?.trim() || null,
                     productObj.quantity || 0,
                     productObj.category_id || null,
                     productObj.is_active !== undefined ? productObj.is_active : true
@@ -113,10 +148,10 @@ const ProductModel = {
             queryParams.push(limit, offset);
 
             const countQuery = `
-            SELECT COUNT(*) as total
-            FROM products p
-            ${whereClause}
-        `;
+                SELECT COUNT(*) as total
+                FROM products p
+                ${whereClause}
+            `;
 
             const countResult = await pool.query(
                 countQuery,
@@ -127,17 +162,17 @@ const ProductModel = {
             const totalPages = Math.ceil(totalCount / limit);
 
             const dataQuery = `
-            SELECT 
-                p.*,
-                ARRAY_AGG(c.name) FILTER (WHERE c.id IS NOT NULL) as category_names,
-                p.category_id as category_ids
-            FROM products p 
-            LEFT JOIN categories c ON c.id = ANY(p.category_id)
-            ${whereClause}
-            GROUP BY p.id
-            ORDER BY p.created_at DESC
-            LIMIT $${paramCount} OFFSET $${paramCount + 1}
-        `;
+                SELECT 
+                    p.*,
+                    ARRAY_AGG(c.name) FILTER (WHERE c.id IS NOT NULL) as category_names,
+                    p.category_id as category_ids
+                FROM products p 
+                LEFT JOIN categories c ON c.id = ANY(p.category_id)
+                ${whereClause}
+                GROUP BY p.id
+                ORDER BY p.created_at DESC
+                LIMIT $${paramCount} OFFSET $${paramCount + 1}
+            `;
 
             const result = await pool.query(dataQuery, queryParams);
 
@@ -163,7 +198,7 @@ const ProductModel = {
         }
     },
 
-     deleteProduct: async (productId) => {
+    deleteProduct: async (productId) => {
         try {
             const checkResult = await pool.query(
                 'SELECT id, name FROM products WHERE id = $1 AND is_deleted = false',
